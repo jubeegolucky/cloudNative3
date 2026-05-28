@@ -1,0 +1,62 @@
+# For demo only — real prod uses Cloud SQL.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nc-pg-pvc
+  namespace: nc-safety
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: nc-postgres
+  namespace: nc-safety
+spec:
+  serviceName: nc-postgres
+  replicas: 1
+  selector:
+    matchLabels: { app: nc-postgres }
+  template:
+    metadata:
+      labels: { app: nc-postgres }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          env:
+            - name: POSTGRES_USER
+              value: nc
+            - name: POSTGRES_PASSWORD
+              value: ncpass
+            - name: POSTGRES_DB
+              value: native_cloud
+          ports:
+            - containerPort: 5432
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "nc", "-d", "native_cloud"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: nc-pg-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nc-postgres
+  namespace: nc-safety
+spec:
+  clusterIP: None
+  selector: { app: nc-postgres }
+  ports:
+    - port: 5432
+      targetPort: 5432

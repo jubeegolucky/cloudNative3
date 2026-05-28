@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: safety-demo
+  labels:
+    app: safety-demo
+spec:
+  type: NodePort         # Minikube 本地用 NodePort 就夠；雲端可改 LoadBalancer
+  selector:
+    app: safety-demo
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+      nodePort: 30080    # 本地用 minikube service 開啟

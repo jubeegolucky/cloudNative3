@@ -1,0 +1,69 @@
+# End-to-end containerized stack using the built images.
+# Service names match k8s DNS names so nginx.conf works in both environments.
+#
+# Usage:
+#   docker build -f apps/api/Dockerfile    -t nc-api:latest    .
+#   docker build -f apps/worker/Dockerfile -t nc-worker:latest .
+#   docker build -f apps/web/Dockerfile    -t nc-web:latest    .
+#   docker-compose -f docker-compose.prod.yml up -d
+#   docker-compose -f docker-compose.prod.yml exec nc-api sh -c '...'
+#
+# Open http://localhost:8080
+
+version: "3.9"
+
+services:
+  nc-postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: nc
+      POSTGRES_PASSWORD: ncpass
+      POSTGRES_DB: native_cloud
+    volumes:
+      - prod-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nc -d native_cloud"]
+      interval: 5s
+      retries: 10
+
+  nc-redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  nc-api:
+    image: nc-api:latest
+    depends_on:
+      nc-postgres: { condition: service_healthy }
+      nc-redis:    { condition: service_healthy }
+    environment:
+      API_PORT: "4100"
+      NODE_ENV: production
+      DATABASE_URL: "postgresql://nc:ncpass@nc-postgres:5432/native_cloud?schema=public"
+      REDIS_URL: "redis://nc-redis:6379"
+      JWT_SECRET: "change-me-in-real-prod"
+      CORS_ORIGINS: "http://localhost:8080"
+
+  nc-worker:
+    image: nc-worker:latest
+    depends_on:
+      nc-postgres: { condition: service_healthy }
+      nc-redis:    { condition: service_healthy }
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: "postgresql://nc:ncpass@nc-postgres:5432/native_cloud?schema=public"
+      REDIS_URL: "redis://nc-redis:6379"
+
+  nc-web:
+    image: nc-web:latest
+    depends_on:
+      - nc-api
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+
+volumes:
+  prod-pgdata:

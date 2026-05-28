@@ -1,0 +1,110 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nc-api
+  namespace: nc-safety
+  labels:
+    app: nc-api
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels: { app: nc-api }
+  template:
+    metadata:
+      labels: { app: nc-api }
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: nc-api }
+      containers:
+        - name: api
+          image: nc-api:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 4100
+          env:
+            - name: API_PORT
+              value: "4100"
+            - name: NODE_ENV
+              value: production
+            - name: CORS_ORIGINS
+              value: "*"
+            # Bcrypt runs in libuv threadpool; bump from 4 (default) so concurrent
+            # logins don't serialize. Value ~= CPU limit in millicores / 100.
+            - name: UV_THREADPOOL_SIZE
+              value: "16"
+          envFrom:
+            - secretRef:
+                name: nc-secrets
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 4100
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 4100
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 5"]
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "128Mi"
+            limits:
+              cpu: "1000m"
+              memory: "384Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nc-api
+  namespace: nc-safety
+spec:
+  type: ClusterIP
+  selector: { app: nc-api }
+  ports:
+    - port: 4100
+      targetPort: 4100
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: nc-api
+  namespace: nc-safety
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: nc-api
+  minReplicas: 2
+  maxReplicas: 50
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 30
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 30
+    scaleDown:
+      stabilizationWindowSeconds: 120

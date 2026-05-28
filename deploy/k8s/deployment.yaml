@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: safety-demo
+  labels:
+    app: safety-demo
+spec:
+  replicas: 2                       # 起手 2 個 pod，HPA 會自動擴
+  selector:
+    matchLabels:
+      app: safety-demo
+  template:
+    metadata:
+      labels:
+        app: safety-demo
+    spec:
+      containers:
+        - name: web
+          image: safety-demo:latest    # 本地 Minikube 用，Cloud Run 會換成 gcr.io/...
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+          # 健康檢查 — K8s 自動把壞掉的 pod 重啟
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          # 資源限制 — HPA 根據 CPU 用量擴縮要這個
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "64Mi"
+            limits:
+              cpu: "300m"
+              memory: "128Mi"

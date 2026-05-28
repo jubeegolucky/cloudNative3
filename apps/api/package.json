@@ -1,0 +1,34 @@
+{
+  "name": "@nc/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fastify/cors": "^10.0.1",
+    "@fastify/jwt": "^10.0.0",
+    "@fastify/sensible": "^6.0.1",
+    "@nc/db": "*",
+    "@types/bcrypt": "^6.0.0",
+    "bcrypt": "^6.0.0",
+    "bullmq": "^5.25.6",
+    "dotenv": "^16.4.5",
+    "fastify": "^5.1.0",
+    "fastify-metrics": "^13.2.0",
+    "ioredis": "^5.4.1",
+    "pino-pretty": "^11.3.0",
+    "prom-client": "^15.1.3",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.9.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "vitest": "^4.1.5"
+  }
+}

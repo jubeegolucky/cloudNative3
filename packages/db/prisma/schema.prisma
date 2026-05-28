@@ -1,0 +1,194 @@
+// Prisma schema — maps to ER diagram in 架構設計-v2.md §5
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  EMPLOYEE
+  MANAGER
+  ADMIN
+}
+
+enum ReportStatus {
+  SAFE
+  NEED_HELP
+  INJURED
+}
+
+enum EventType {
+  EARTHQUAKE
+  TYPHOON
+  FIRE
+  SECURITY
+  OTHER
+}
+
+enum EventSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum NotifChannel {
+  FCM
+  APNS
+  SMS
+  VOICE
+  EMAIL
+  LINE
+}
+
+enum NotifStatus {
+  PENDING
+  SENT
+  FAILED
+  DELIVERED
+}
+
+model Company {
+  id         String       @id @default(cuid())
+  name       String
+  locale     String       @default("zh-TW")
+  createdAt  DateTime     @default(now())
+  departments Department[]
+  employees  Employee[]
+  events     Event[]
+}
+
+model Department {
+  id         String       @id @default(cuid())
+  companyId  String
+  parentId   String?
+  managerId  String?      @unique
+  name       String
+  createdAt  DateTime     @default(now())
+
+  company    Company      @relation(fields: [companyId], references: [id])
+  parent     Department?  @relation("DeptTree", fields: [parentId], references: [id])
+  children   Department[] @relation("DeptTree")
+  manager    Employee?    @relation("DeptManager", fields: [managerId], references: [id])
+  employees  Employee[]   @relation("DeptMembers")
+
+  @@index([companyId])
+  @@index([parentId])
+}
+
+model Employee {
+  id           String    @id @default(cuid())
+  companyId    String
+  deptId       String
+  workAreaId   String?
+  email        String    @unique
+  phone        String?
+  lineUserId   String?   @unique
+  name         String
+  passwordHash String
+  role         Role      @default(EMPLOYEE)
+  nationality  String    @default("tw")
+  lang         String    @default("zh-TW")
+  active       Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+
+  company      Company   @relation(fields: [companyId], references: [id])
+  department   Department @relation("DeptMembers", fields: [deptId], references: [id])
+  workArea     WorkArea? @relation(fields: [workAreaId], references: [id])
+  managedDept  Department? @relation("DeptManager")
+  reports      Report[]
+  notifLogs    NotificationLog[]
+  auditLogs    AuditLog[]
+
+  @@index([companyId])
+  @@index([deptId])
+  @@index([workAreaId])
+  @@index([nationality])
+}
+
+model WorkArea {
+  id            String     @id @default(cuid())
+  code          String     @unique
+  name          String
+  countryCode   String
+  defaultLang   String
+  createdAt     DateTime   @default(now())
+  employees     Employee[]
+
+  @@index([countryCode])
+}
+
+model Event {
+  id         String         @id @default(cuid())
+  companyId  String
+  type       EventType
+  severity   EventSeverity  @default(MEDIUM)
+  title      String
+  description String?
+  scope      Json           // { "all": true } | { "deptIds": [...] } | { "siteIds": [...] }
+  createdBy  String
+  startedAt  DateTime       @default(now())
+  endedAt    DateTime?
+  closed     Boolean        @default(false)
+
+  company    Company        @relation(fields: [companyId], references: [id])
+  reports    Report[]
+  notifLogs  NotificationLog[]
+
+  @@index([companyId])
+  @@index([closed])
+}
+
+model Report {
+  id          String        @id @default(cuid())
+  eventId     String
+  empId       String
+  status      ReportStatus
+  message     String?
+  location    String?
+  reportedAt  DateTime      @default(now())
+
+  event       Event         @relation(fields: [eventId], references: [id])
+  employee    Employee      @relation(fields: [empId], references: [id])
+
+  @@unique([eventId, empId])
+  @@index([eventId])
+  @@index([empId])
+}
+
+model NotificationLog {
+  id          String        @id @default(cuid())
+  eventId     String
+  empId       String
+  channel     NotifChannel
+  status      NotifStatus   @default(PENDING)
+  retryCount  Int           @default(0)
+  lastError   String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  event       Event         @relation(fields: [eventId], references: [id])
+  employee    Employee      @relation(fields: [empId], references: [id])
+
+  @@index([eventId])
+  @@index([empId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  action     String
+  target     String?
+  metadata   Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  actor      Employee @relation(fields: [actorId], references: [id])
+
+  @@index([actorId])
+  @@index([createdAt])
+}

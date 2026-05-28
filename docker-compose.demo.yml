@@ -1,0 +1,37 @@
+# Demo-server overrides for docker-compose.prod.yml.
+#
+# Usage on the server:
+#   docker compose --env-file .env.production \
+#     -f docker-compose.prod.yml -f docker-compose.demo.yml up -d
+#
+# Secrets live only in .env.production on the server.
+version: "3.9"
+
+services:
+  nc-api:
+    env_file:
+      - .env.production
+    environment:
+      JWT_SECRET: "${JWT_SECRET:-change-me-in-real-prod}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:8080}"
+      LINE_CHANNEL_ID: "${LINE_CHANNEL_ID:-}"
+      LINE_CHANNEL_SECRET: "${LINE_CHANNEL_SECRET:-}"
+      LINE_CHANNEL_ACCESS_TOKEN: "${LINE_CHANNEL_ACCESS_TOKEN:-}"
+      LINE_WEBHOOK_ENABLED: "${LINE_WEBHOOK_ENABLED:-false}"
+      LINE_AUTO_PUSH_ON_EVENT_CREATE: "${LINE_AUTO_PUSH_ON_EVENT_CREATE:-true}"
+      PUBLIC_APP_URL: "${PUBLIC_APP_URL:-http://localhost:8080}"
+      DEMO_TOOLS_ENABLED: "${DEMO_TOOLS_ENABLED:-false}"
+      COMMIT_SHA: "${COMMIT_SHA:-}"
+      REMINDER_SCHEDULE_ENABLED: "${REMINDER_SCHEDULE_ENABLED:-false}"
+      REMINDER_INTERVAL_MS: "${REMINDER_INTERVAL_MS:-300000}"
+
+  nc-worker:
+    env_file:
+      - .env.production
+    environment:
+      LINE_CHANNEL_TOKEN: "${LINE_CHANNEL_ACCESS_TOKEN:-}"
+      LINE_NOTIFY_ENABLED: "${LINE_NOTIFY_ENABLED:-false}"
+      LINE_NOTIFY_TO_USER_ID: "${LINE_NOTIFY_TO_USER_ID:-}"
+      LINE_NOTIFY_DASHBOARD_URL: "${LINE_NOTIFY_DASHBOARD_URL:-http://localhost:8080}"
+      REMINDER_SCHEDULE_ENABLED: "${REMINDER_SCHEDULE_ENABLED:-false}"
+      REMINDER_INTERVAL_MS: "${REMINDER_INTERVAL_MS:-300000}"
